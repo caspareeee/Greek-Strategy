@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "delta_RMSE_per_share": {
+    "30": 0.42758131384398057,
+    "120": 0.21790151439987349
+  },
+  "checks": [
+    "finite-difference Greeks",
+    "Gamma-Vega identity",
+    "post-trade neutrality",
+    "gross/net financing identity",
+    "zero-fee ledgers",
+    "finer delta rebalancing"
+  ],
+  "max_neutrality_residual": 1.7763568394002505e-13
+}

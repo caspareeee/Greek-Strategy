@@ -1,0 +1,489 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[hmargin=0.85in,vmargin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../output/}}
+\usepackage{booktabs,tabularx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{microtype}
+\hypersetup{hidelinks,pdftitle={Delta, Gamma, and Vega Hedging}}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1em}
+\renewcommand{\arraystretch}{1.12}
+\renewcommand{\floatpagefraction}{0.75}
+\captionsetup{font=small,labelfont=bf}
+\AtBeginDocument{%
+  \setlength{\parskip}{\baselineskip}
+  % Offset the 13.6pt paragraph skip where it follows a heading.
+  \titlespacing*{\section}{0pt}{17pt plus 3pt minus 2pt}{-9.6pt}
+  \titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{-10.6pt}
+  \setlength{\abovedisplayskip}{6pt}
+  \setlength{\belowdisplayskip}{6pt}
+  \setlength{\abovedisplayshortskip}{4pt}
+  \setlength{\belowdisplayshortskip}{5pt}
+  \setlength{\intextsep}{10pt}
+  \setlength{\textfloatsep}{12pt}
+  \setlength{\floatsep}{10pt}
+}
+
+\title{\textbf{Delta, Gamma, and Vega Hedging}\\[0.4em]
+\large A Simulation Study Across Four Market Scenarios}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-3em}
+
+\section{Research Questions}
+
+After selling a call option, a trader can incur losses when the stock price or implied volatility changes. Stock and other options can be used to hedge the position, and each instrument addresses different sources of risk.
+
+This project compares Delta, Gamma, and Vega hedging and asks two questions.
+\begin{enumerate}
+\item How much risk does each strategy reduce under different market conditions?
+\item How much does each strategy cost to trade?
+\end{enumerate}
+
+All three strategies use the same simulated market paths and rebalance daily. Following the project proposal, each strategy neutralizes one target Greek at a time. The Gamma and Vega strategies leave the remaining Delta exposure in the portfolio. The experiment uses hypothetical market scenarios to study differences among the strategies. Its results apply to the specified simulation assumptions.
+
+\begin{table}[htbp]
+\centering
+\caption{The three Greeks and their hedging instruments}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Greek & Sensitivity & Hedging instrument \\
+\midrule
+Delta & Option price to the stock price & Stock \\
+Gamma & Delta to the stock price & A second call option, B \\
+Vega & Option price to implied volatility & A second call option, B \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mathematical Framework}
+
+\subsection{Black--Scholes Pricing}
+
+For a non-dividend-paying stock, the price of a European call option is
+\begin{equation}
+C=SN(d_1)-Ke^{-r\tau}N(d_2),
+\end{equation}
+where
+\begin{equation}
+d_1=\frac{\ln(S/K)+(r+\sigma^2/2)\tau}{\sigma\sqrt{\tau}},
+\qquad d_2=d_1-\sigma\sqrt{\tau}.
+\end{equation}
+Here $S$ is the stock price, $K$ is the strike price, $r$ is the annualized risk-free rate, $\sigma$ is implied volatility, and $\tau$ is the remaining time to expiration in years. $N(\cdot)$ and $\phi(\cdot)$ denote the standard normal cumulative distribution function and probability density function, respectively.
+
+\subsection{Delta, Gamma, and Vega}
+
+The three Greeks are
+\begin{align}
+\Delta&=\frac{\partial C}{\partial S}=N(d_1),\\
+\Gamma&=\frac{\partial^2 C}{\partial S^2}=\frac{\phi(d_1)}{S\sigma\sqrt{\tau}},\\
+V&=\frac{\partial C}{\partial\sigma}=S\phi(d_1)\sqrt{\tau}.
+\end{align}
+
+Delta measures how the option price responds to a small change in the stock price. For example, if $\Delta=0.5$, a one-dollar increase in the stock price raises the option price by about 50 cents per share as a local approximation.
+
+Gamma measures how Delta changes as the stock price moves. A portfolio whose Delta is neutral today may need to be rebalanced tomorrow after the stock price has changed.
+
+Vega measures how the option price responds to a change in implied volatility. We express Vega per unit change in volatility. For example, increasing implied volatility from $20\%$ to $21\%$ gives $\Delta\sigma=0.01$, so the first-order change in the option price is approximately $0.01V$.
+
+\subsection{Local Approximation of Option Price Changes}
+
+An option price change can be approximated by
+\begin{equation}
+\Delta C\approx\Delta\,\Delta S+\frac{1}{2}\Gamma(\Delta S)^2
++V\Delta\sigma+\Theta\Delta t.
+\end{equation}
+The four terms represent the first-order stock-price effect, stock-price curvature, changes in implied volatility, and the passage of time.
+
+The approximation helps interpret the results. It omits cross terms and other higher-order terms, so its error can be material for a large stock-price jump. The simulation reprices options using the full Black--Scholes formula.
+
+The original Black--Scholes model assumes constant volatility. Here, implied volatility can change each day, and the formula is used to mark options to market under each scenario. This daily valuation convention serves the scenario analysis. A full arbitrage-free stochastic-volatility model would require additional modeling assumptions.
+
+\section{Portfolio and Hedging Strategies}
+
+\subsection{Portfolio Construction}
+
+The initial position is short one call option, A. The hedge uses either stock or a second call option, B. Both options have the same strike, and B expires later than A. The portfolio value is
+\begin{equation}
+W_t=B_t+h_tS_t+m(n_tC_{B,t}-C_{A,t}),
+\end{equation}
+where
+\begin{itemize}
+\item $B_t$ is the cash account balance.
+\item $h_t$ is the number of shares held.
+\item $n_t$ is the number of contracts of option B held.
+\item $m=100$ is the contract multiplier.
+\item $C_{A,t}$ and $C_{B,t}$ are the option prices per underlying share.
+\end{itemize}
+
+A negative $B_t$ represents borrowing. The simulation allows fractional shares and contracts to match target exposures precisely.
+
+The portfolio Greeks are
+\begin{align}
+\Delta_P&=h+m(n\Delta_B-\Delta_A),\\
+\Gamma_P&=m(n\Gamma_B-\Gamma_A),\\
+V_P&=m(nV_B-V_A).
+\end{align}
+
+\subsection{Target Positions}
+
+The Delta strategy uses stock. One share has a Delta of 1, so the following positions neutralize the portfolio Delta.
+\begin{equation}
+h=m\Delta_A,\qquad n=0.
+\end{equation}
+
+The Gamma strategy uses option B. Setting the portfolio Gamma to zero gives
+\begin{equation}
+n=\frac{\Gamma_A}{\Gamma_B},\qquad h=0.
+\end{equation}
+
+The Vega strategy also uses option B. Setting the portfolio Vega to zero gives
+\begin{equation}
+n=\frac{V_A}{V_B},\qquad h=0.
+\end{equation}
+
+\begin{table}[htbp]
+\centering
+\caption{Hedge targets and major remaining exposures}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Strategy & Target just after rebalancing & Major remaining exposures \\
+\midrule
+Delta & $\Delta_P=0$ & Gamma and Vega \\
+Gamma & $\Gamma_P=0$ & Delta and Vega \\
+Vega & $V_P=0$ & Delta and Gamma \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The target holds immediately after rebalancing. Exposure can return as market conditions change. When an overnight move or a shock occurs, the portfolio still holds the positions set at the previous rebalance.
+
+\subsection{Why the Gamma and Vega Hedges Differ}
+
+Under Black--Scholes,
+\begin{equation}
+V=S^2\sigma\tau\Gamma.
+\end{equation}
+Options A and B use the same stock price and implied volatility, so their hedge quantities satisfy
+\begin{equation}
+n_{\mathrm{Vega}}=\frac{\tau_A}{\tau_B}n_{\mathrm{Gamma}}.
+\end{equation}
+
+Initially, $\tau_A/\tau_B=30/60$, so the Vega strategy holds half as many contracts of B as the Gamma strategy. This ratio falls further as A nears expiration. The different hedge quantities also leave different Delta exposures, which helps explain differences in terminal profit and loss.
+
+\section{Simulation Design}
+
+\subsection{Baseline Parameters}
+
+We simulate $10{,}000$ paths per scenario over 30 trading days and rebalance once per day before expiration.
+
+\begin{table}[H]
+\centering
+\caption{Baseline simulation parameters}
+\label{tab:baseline}
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+Parameter & Value \\
+\midrule
+Initial stock price $S_0$ & \$100 \\
+Strike prices of A and B & \$100 each \\
+Initial term of A & 30 trading days \\
+Initial term of B & 60 trading days \\
+Annualized risk-free rate $r$ & $4\%$ \\
+Annualized stock-price volatility $\sigma_{\mathrm{real}}$ & $20\%$ \\
+Initial implied volatility & $20\%$ \\
+Time step $\delta t$ & $1/252$ year \\
+Contract multiplier $m$ & 100 \\
+Stock transaction fee rate $c_S$ & $0.01\%$ of traded notional \\
+Option transaction fee rate $c_O$ & $0.5\%$ of the premium traded \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All strategies share the assumed parameters in Table~\ref{tab:baseline}. The study uses these values as inputs without calibrating them to market data.
+
+\subsection{Stock-Price Process}
+
+In the absence of an added shock, the stock price follows
+\begin{equation}
+S_{t+1}=S_t\exp\left[\left(r-\frac{1}{2}\sigma_{\mathrm{real}}^2\right)\delta t
++\sigma_{\mathrm{real}}\sqrt{\delta t}\,Z_{t+1}\right],
+\end{equation}
+where $Z_{t+1}\sim N(0,1)$ and $\sigma_{\mathrm{real}}=0.20$. The drift is set to $r$ to provide a common comparison baseline. When a day-15 price shock applies, that day's simulated price is multiplied by $1.10$ or $0.90$.
+
+\subsection{Implied-Volatility Process}
+
+Implied volatility gradually reverts toward $20\%$:
+\begin{align}
+\widetilde{\sigma}_{t+1}^{IV}={}&\sigma_t^{IV}+3(0.20-\sigma_t^{IV})\delta t
++0.02\sqrt{\delta t}\,\varepsilon_{t+1}+J_{t+1}^{V},\\
+\sigma_{t+1}^{IV}={}&\min\left(0.80,\max(0.05,\widetilde{\sigma}_{t+1}^{IV})\right).
+\end{align}
+Here $\varepsilon_{t+1}\sim N(0,1)$ is independent of the stock-price innovation, and $J_{t+1}^{V}$ is the imposed volatility shock. Implied volatility is bounded between $5\%$ and $80\%$.
+
+The stock-price volatility parameter sets the size of random stock-price moves. Implied volatility enters option valuation and the Greek calculations. A shock to implied volatility leaves the stock-price volatility parameter unchanged.
+
+\subsection{Four Market Scenarios}
+
+\begin{table}[htbp]
+\centering
+\caption{Additional shocks on trading day 15}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Scenario & Stock-price shock & Implied-volatility shock \\
+\midrule
+Stable & None & None \\
+Price shock & Up or down $10\%$ & None \\
+Volatility shock & None & Up 10 percentage points \\
+Combined shock & Up or down $10\%$ & Up 10 percentage points \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+When a stock-price shock applies, $5{,}000$ paths jump up and $5{,}000$ jump down. A 10-percentage-point increase would take implied volatility from $20\%$ to $30\%$.
+
+The four scenarios share the underlying random draws. Within each scenario, all three strategies see exactly the same stock-price and implied-volatility paths. On the shock day, the shock occurs before that day's rebalance.
+
+\section{Cash Account and Performance Metrics}
+
+\subsection{Trading Costs and Cash Flows}
+
+The trading cost at each rebalance is
+\begin{equation}
+TC_t=c_SS_t|h_t-h_{t-1}|+c_OmC_{B,t}|n_t-n_{t-1}|.
+\end{equation}
+The first term is the cost of trading stock and the second is the cost of trading option B. The previous hedge positions are zero when opening the trade. The target hedge positions are zero when closing it. The simulation charges no separate commission on the fixed short position in A.
+
+The initial cash account is
+\begin{equation}
+B_0=mC_{A,0}-h_0S_0-mn_0C_{B,0}-TC_0.
+\end{equation}
+The premium received for A funds the hedging instruments and fees. The cash account finances any shortfall. Initial net wealth is zero before opening fees and $-TC_0$ after those fees.
+
+The cash account accrues interest before recording each day's trades.
+\begin{equation}
+B_t=B_{t-1}e^{r\delta t}
+-S_t(h_t-h_{t-1})-mC_{B,t}(n_t-n_{t-1})-TC_t.
+\end{equation}
+Positive balances earn interest and negative balances incur borrowing costs at the same rate.
+
+\subsection{Settlement at Expiration}
+
+Positions are opened on day 0 and rebalanced through day 29. Option A expires on day 30, when the short position pays
+\begin{equation}
+m(S_T-K)^+,\qquad (x)^+=\max(x,0).
+\end{equation}
+
+The hedge positions are liquidated and closing costs are paid. Option B has 30 trading days remaining and is sold at its Black--Scholes price for that remaining term. The portfolio goes directly to settlement and liquidation on day 30.
+
+Net profit and loss (P\&L) on path $i$ is
+\begin{equation}
+P_i=B_{i,T}^{-}+h_{i,T}^{-}S_{i,T}
++m\left[n_{i,T}^{-}C_{B,i,T}-(S_{i,T}-K)^+\right]-TC_{i,T},
+\end{equation}
+where the superscript $-$ denotes account values and positions immediately before settlement and liquidation.
+
+A second cash ledger follows identical holdings and omits transaction costs. It gives gross P\&L, $P_i^{\mathrm{gross}}$, so that the hedging error and the effect of trading costs can be measured separately.
+
+\subsection{Evaluation Metrics}
+
+Mean net P\&L is
+\begin{equation}
+\bar P=\frac{1}{N}\sum_{i=1}^{N}P_i.
+\end{equation}
+Mean absolute error before costs is
+\begin{equation}
+MAE=\frac{1}{N}\sum_{i=1}^{N}|P_i^{\mathrm{gross}}|.
+\end{equation}
+The sample standard deviation of net P\&L is
+\begin{equation}
+s_P=\sqrt{\frac{1}{N-1}\sum_{i=1}^{N}(P_i-\bar P)^2}.
+\end{equation}
+The standard error of the mean net P\&L is
+\begin{equation}
+SE(\bar P)=\frac{s_P}{\sqrt{N}}.
+\end{equation}
+
+MAE measures the size of the terminal error before costs. The standard deviation measures how widely results vary around their mean. Both metrics are useful because a tightly clustered distribution can still be centered on a loss.
+
+Reported trading costs sum the fees directly. Net P\&L also reflects how those fees affect interest in the cash account. Monetary results are in US dollars per contract of option A sold unless stated otherwise.
+
+\section{Simulation Results}
+
+\subsection{Overall Comparison}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Simulation results across four scenarios, in US dollars}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Scenario & Strategy & Mean net P\&L & Net P\&L SD & Gross MAE & Mean cost \\
+\midrule
+Stable & Delta & -2.8 & 43.0 & 32.3 & 2.8 \\
+ & Gamma & -7.5 & 327.2 & 286.8 & 13.9 \\
+ & Vega & -2.3 & 304.0 & 214.9 & 3.9 \\
+\midrule
+Price shock & Delta & -249.8 & 120.3 & 247.2 & 2.6 \\
+ & Gamma & 5.7 & 464.0 & 381.2 & 12.5 \\
+ & Vega & -158.9 & 494.4 & 328.0 & 4.3 \\
+\midrule
+Volatility shock & Delta & -2.8 & 51.9 & 41.1 & 2.7 \\
+ & Gamma & 95.8 & 331.4 & 299.9 & 17.0 \\
+ & Vega & 49.6 & 295.6 & 231.2 & 4.2 \\
+\midrule
+Combined shock & Delta & -249.5 & 122.1 & 246.9 & 2.6 \\
+ & Gamma & 98.3 & 445.4 & 362.6 & 14.5 \\
+ & Vega & -119.8 & 485.5 & 330.2 & 4.6 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\begin{minipage}{0.95\textwidth}
+\footnotesize Gross MAE is the mean absolute error before trading costs.
+Each scenario has $10{,}000$ paths.
+\end{minipage}
+\end{table}
+
+Delta has the lowest net P\&L standard deviation in all four scenarios. Gamma has the highest mean trading cost. In both scenarios that include a price shock, however, Delta's average loss is about \$250. Its low dispersion can coexist with a substantial loss after a jump.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{comparison.png}
+\caption{Net P\&L standard deviation and mean trading cost by strategy}
+\end{figure}
+
+The standard errors of the mean net P\&L estimates range from about \$0.43 to \$4.94. They measure sampling uncertainty across the simulated paths. The choice of model and assumptions introduces separate uncertainty.
+
+\subsection{Stable Market}
+
+In the stable market, Delta has a gross MAE of about \$32 and a net P\&L standard deviation of about \$43, both substantially below those of the other strategies. Gamma and Vega retain Delta exposure, which leads to sizable dispersion even without an added shock. The Gamma strategy trades a greater value of options and has higher average trading costs.
+
+\subsection{Price Shock}
+
+The short call has negative Gamma. Stock has zero Gamma, so the Delta strategy leaves the option's curvature in the portfolio. A sudden jump can therefore produce a loss even after a recent Delta rebalance. This helps explain the negative mean P\&L of the Delta strategy in the price-shock scenario.
+
+The Gamma strategy neutralizes local second-order sensitivity. A discrete $10\%$ jump can still produce sizable gains or losses, and the remaining Delta exposure makes the direction of the jump important.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean net P\&L by price-shock direction, in US dollars}
+\begin{tabular}{lrr}
+\toprule
+Strategy & Down $10\%$ & Up $10\%$ \\
+\midrule
+Gamma & -199.9 & 211.4 \\
+Vega & 112.9 & -430.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gamma has an overall mean net P\&L of about \$5.7 because the large average gains in the upward group and the large average losses in the downward group mostly offset. Its net P\&L standard deviation is still about \$464. Vega also behaves differently depending on the shock direction, making it useful to examine the mean, standard deviation, and conditional results together.
+
+\subsection{Volatility Shock}
+
+When implied volatility jumps, Gamma earns about \$96 on average and Vega earns about \$50. For the Gamma position, $n=\Gamma_A/\Gamma_B$. The relationship between Gamma and Vega gives
+\begin{align}
+V_P&=m(-V_A+nV_B)\\
+&=mS^2\sigma\Gamma_A(\tau_B-\tau_A)>0.
+\end{align}
+
+Because B has the longer term, the Gamma strategy has positive net Vega after rebalancing and can benefit from higher implied volatility. The full-period P\&L also reflects subsequent stock moves, rebalancing, and cash flows.
+
+The Vega strategy neutralizes local Vega at each rebalance. A 10-percentage-point change can have effects beyond the first-order Vega term, and the strategy still has Delta and Gamma exposure. For the Delta strategy, higher implied volatility changes the Delta used to set subsequent stock holdings.
+
+In this simulation the stock-price volatility parameter stays fixed through the implied-volatility shock. The positive mean P\&L reflects this scenario design.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{distributions.png}
+\caption{Distributions of terminal net P\&L across the four scenarios}
+\end{figure}
+
+\subsection{Combined Shock and Example Path}
+
+A combined shock changes the stock price and implied volatility at the same time. Multiple exposures then affect the portfolio. For example, after a Gamma rebalance, both the remaining Delta and the positive net Vega can influence the response to the shock.
+
+Figure~\ref{fig:example} shows one simulated path where the stock jumps down and implied volatility rises. The Delta strategy loses value at the jump, while the Gamma and Vega portfolios respond according to their remaining exposures. The example illustrates the timing of the shock and the portfolio response. The overall conclusions use the statistics from all paths.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{example.png}
+\caption{Market conditions and portfolio values on a combined-shock path}
+\label{fig:example}
+\end{figure}
+
+\subsection{Small-Shock Check at a Fixed Time}
+
+To isolate the effect of a change in volatility expectations, we hold the stock price and time to expiration fixed and raise implied volatility from $20\%$ to $21\%$. We reprice the initial portfolio using the full Black--Scholes formula. We also test a one-dollar stock increase and decrease separately. Each check measures the immediate value change before any rebalancing or additional trading costs.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Immediate value change of the initial positions, in US dollars}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Strategy & Stock up \$1 & Stock down \$1 & IV up 1 percentage point \\
+\midrule
+Delta & -2.846 & -2.894 & -13.692 \\
+Gamma & 25.245 & -25.240 & 13.695 \\
+Vega & -15.862 & 12.994 & 0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Vega is the most effective at offsetting this isolated, small increase in implied volatility. It remains sensitive to stock-price moves. For Gamma, the results of the two stock moves are almost equal and opposite, consistent with low local curvature and substantial remaining directional exposure of roughly \$25 in either direction. Delta experiences small losses for both stock moves, consistent with its remaining negative Gamma.
+
+\section{Numerical Validation}
+
+We performed the following checks to validate the calculations.
+\begin{enumerate}
+\item Compare Delta, Gamma, and Vega with finite-difference estimates.
+\item Confirm that each target Greek is close to zero after rebalancing.
+\item Reconcile the gross and net cash accounts with the accumulated trading fees and their financing costs.
+\item Confirm that the gross and net ledgers agree when all fees are zero.
+\item Check that more frequent Delta rebalancing reduces hedge error in a constant-volatility baseline.
+\end{enumerate}
+
+The absolute residual of each target Greek after rebalancing was below $1.8\times10^{-13}$.
+
+In the constant-volatility baseline with no jumps or transaction costs, raising the number of Delta rebalances from 30 to 120 reduced the root mean square error per underlying share from \$0.428 to \$0.218. This is consistent with discrete rebalancing error: more frequent position updates improve the hedge along continuous price paths under the baseline assumptions. In practice, increasing rebalance frequency can also increase trading costs.
+
+\section{Conclusions and Limitations}
+
+\subsection{Conclusions}
+
+The strategies' advantages depend on the market scenario and the performance metric. In the stable market, Delta provides the strongest combination of low error and low trading cost. Its gross MAE is \$32.3, compared with \$286.8 for Gamma and \$214.9 for Vega, and its average trading cost is about \$2.8. Delta has the lowest terminal net P\&L standard deviation and gross MAE in all four scenarios. With a price shock, its average loss is still \$249.8.
+
+Gamma has the highest average net P\&L in the price-shock, volatility-shock, and combined-shock scenarios, at \$5.7, \$95.8, and \$98.3, respectively. Its results are widely dispersed, its trading cost is the highest, and the remaining stock-price exposure matters. In the price-shock scenario, for instance, the upward-jump group gains \$211.4 on average and the downward-jump group loses \$199.9.
+
+Vega's advantage is clearest for an isolated, small implied-volatility change. When implied volatility rises from $20\%$ to $21\%$ with price and time held fixed, the Vega portfolio moves by about \$0.001, versus about $-\$13.69$ for Delta and $+\$13.69$ for Gamma. Vega retains stock-price exposure, and another strategy achieves a lower gross MAE in each of the four full-period scenarios.
+
+\subsection{Limitations}
+
+This experiment uses simulated data, with a single set of strikes, maturities, fee rates, and shock sizes. The strategies were neither calibrated to nor backtested on stock and option market data. Results can change under different inputs.
+
+The stock-price volatility parameter stays at $20\%$, and the stock-price and implied-volatility innovations are independent. Real market volatility shocks can affect these processes jointly. Fractional contracts are allowed, and the experiment excludes bid--ask spreads, market impact, and liquidity constraints.
+
+The Gamma and Vega strategies leave Delta exposure, so joint hedging remains an open question. Most metrics focus on terminal outcomes and may overlook losses during the holding period. The fixed-time checks illustrate local sensitivities, while the 30-day simulations measure accumulated outcomes. The 30-day experiment also lacks an unhedged benchmark, so it cannot quantify risk reduction relative to leaving the short call unhedged. The conclusions apply to the specified scenarios and assumptions.
+
+\section{Future Research}
+
+A follow-up study could compare Delta, Delta--Gamma, and Delta--Vega hedging on the same market paths. A joint hedge would first use option B to match Gamma or Vega and then use stock to offset the residual Delta.
+\begin{equation}
+h=m(\Delta_A-n\Delta_B).
+\end{equation}
+
+Delta--Gamma is the first candidate because the Delta strategy lost money on price jumps and the Gamma strategy left substantial directional exposure. The joint hedge controls both first-order stock-price exposure and local curvature. The next experiment would test how much it reduces MAE and tail losses after jumps, and whether the improvement justifies the extra trading costs. Large jumps can still produce higher-order effects.
+
+A subsequent study could test whether Delta--Vega hedging reduces interim valuation volatility and maximum drawdown during volatility and combined shocks. It could supplement terminal MAE, standard deviation, and trading costs with path-level risk metrics. Varying strikes, maturities, shock sizes, and fee rates, then testing against market data, would show how robust the findings are.
+
+\end{document}
